@@ -20,7 +20,48 @@ Ministra (anteriormente Stalker Middleware) é uma plataforma IPTV/OTT da Infomi
 
 > **Importante:** O core do Ministra usa ionCube PHP encoder que **só suporta até PHP 7.4**. PHP 8.x **não funciona**. Ubuntu 16.04 é a melhor opção por ter PHP 7.0 nativo via PPA.
 
-## Instalação Rápida
+---
+
+## Opção 1: Docker (Recomendado)
+
+Imagem pronta com tudo instalado. Só rodar:
+
+```bash
+# Puxar imagem pronta
+docker pull ghcr.io/opastorello/ministra-installer:5.6.10
+
+# Rodar
+docker run -d --name ministra -p 80:80 -p 88:88 ghcr.io/opastorello/ministra-installer:5.6.10
+
+# Ver credenciais
+docker logs ministra
+```
+
+Ou buildar localmente:
+
+```bash
+git clone https://github.com/opastorello/ministra-installer.git
+cd ministra-installer
+docker build -t ministra .
+docker run -d --name ministra -p 80:80 -p 88:88 ministra
+```
+
+### Docker Compose
+
+```yaml
+version: '3'
+services:
+  ministra:
+    image: ghcr.io/opastorello/ministra-installer:5.6.10
+    ports:
+      - "80:80"
+      - "88:88"
+    restart: unless-stopped
+```
+
+---
+
+## Opção 2: Instalação Direta no VPS
 
 ```bash
 # 1. Baixar o script
@@ -30,9 +71,9 @@ wget https://raw.githubusercontent.com/opastorello/ministra-installer/main/insta
 sudo bash install.sh
 ```
 
-Pronto. Zero interação. O script faz tudo sozinho em ~10 minutos.
+Zero interação. O script faz tudo sozinho em ~10 minutos.
 
-## Opções
+### Parâmetros
 
 ```bash
 sudo bash install.sh [--rootpass SENHA] [--stalkerpass SENHA] [--timezone TIMEZONE]
@@ -47,15 +88,14 @@ sudo bash install.sh [--rootpass SENHA] [--stalkerpass SENHA] [--timezone TIMEZO
 ### Exemplos
 
 ```bash
-# Instalação com senhas customizadas
+# Senhas customizadas
 sudo bash install.sh --rootpass MinhaSenhaRoot --stalkerpass MinhaSenhaStalker
-
-# Instalação com timezone de Lisboa
-sudo bash install.sh --timezone Europe/Lisbon
 
 # Tudo customizado
 sudo bash install.sh --rootpass S3nh4F0rt3 --stalkerpass Stk3r123 --timezone America/Fortaleza
 ```
+
+---
 
 ## O que o script faz
 
@@ -96,7 +136,7 @@ As senhas são salvas automaticamente em:
 
 ## Re-execução Segura
 
-O script é **idempotente** — pode ser executado novamente após falhas parciais sem problemas:
+O script é **idempotente** — pode ser executado novamente após falhas parciais:
 
 - Detecta MySQL já configurado e reutiliza credenciais
 - Pula download se o zip já existe (verifica integridade)
@@ -109,81 +149,32 @@ O script é **idempotente** — pode ser executado novamente após falhas parcia
 sudo bash install.sh
 ```
 
-## Docker (Teste/Desenvolvimento)
-
-Para testar a instalação em ambiente isolado:
-
-```bash
-# Build
-docker build -t ministra .
-
-# Run
-docker run -d --name ministra -p 80:80 -p 88:88 ministra
-
-# Acompanhar instalação
-docker logs -f ministra
-
-# Acessar
-# http://localhost/stalker_portal/server/adm/
-```
-
-### Docker Compose
-
-```yaml
-version: '3'
-services:
-  ministra:
-    build: .
-    ports:
-      - "80:80"
-      - "88:88"
-    restart: unless-stopped
-```
-
 ## Troubleshooting
 
 ### Nginx não inicia
 ```bash
-nginx -t                    # Verificar config
-/etc/init.d/nginx restart   # Reiniciar
+nginx -t
+/etc/init.d/nginx restart
 cat /var/log/nginx/error.log
-```
-
-### Apache2 não inicia
-```bash
-apache2ctl configtest
-/etc/init.d/apache2 restart
-cat /var/log/apache2/error.log
 ```
 
 ### HTTP 500 no admin
 ```bash
-# Verificar se psr_prepend.php existe
 ls -la /var/www/html/stalker_portal/vendor/psr_prepend.php
-
-# Verificar ionCube
 php -m | grep ionCube
-
-# Verificar logs
 tail -50 /var/log/apache2/error.log
 ```
 
 ### MySQL não conecta
 ```bash
-# Ver credenciais salvas
 cat /root/ministra_credentials.txt
-
-# Testar conexão
 mysql -uroot -p<SENHA> -e "SHOW DATABASES;"
 ```
 
 ### Phing falhou
 ```bash
-# Ver log detalhado
 cat /tmp/phing_output.log
-
-# Re-executar o script (seguro)
-sudo bash install.sh
+sudo bash install.sh   # seguro re-executar
 ```
 
 ## Estrutura do Ministra

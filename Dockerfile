@@ -5,10 +5,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 COPY install.sh /root/install.sh
 RUN chmod +x /root/install.sh
 
+RUN bash /root/install.sh
+
+COPY start.sh /root/start.sh
+RUN chmod +x /root/start.sh
+
 EXPOSE 80 88
 
-CMD bash /root/install.sh && \
-    service mysql start && \
-    service memcached start && \
-    service apache2 start && \
-    nginx -g "daemon off;"
+CMD ["/root/start.sh"]
