@@ -52,7 +52,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --timezone     System timezone (default: America/Sao_Paulo)"
             exit 0
             ;;
-        *) fail "Argumento desconhecido: $1 (use --help)" ;;
+        *) fail "Unknown argument: $1 (use --help)" ;;
     esac
 done
 
@@ -61,21 +61,21 @@ done
 # =========================================================================
 
 if [ "$EUID" -ne 0 ]; then
-    fail "Execute como root: sudo bash $0"
+    fail "Run as root: sudo bash $0"
 fi
 
 if [ ! -f /etc/lsb-release ]; then
-    fail "Sistema não é Ubuntu. Abortando."
+    fail "System is not Ubuntu. Aborting."
 fi
 
 OS_VERSION=$(grep "DISTRIB_RELEASE" /etc/lsb-release 2>/dev/null | cut -d= -f2)
 OS_CODENAME=$(grep "DISTRIB_CODENAME" /etc/lsb-release 2>/dev/null | cut -d= -f2)
 
 case "$OS_VERSION" in
-    16.04*) ok "Ubuntu 16.04 (Xenial) — PHP 7.0 nativo. Perfeito." ;;
-    18.04*) warn "Ubuntu 18.04 (Bionic) — PHP 7.0 não está mais no PPA."
-            warn "Tentaremos instalar PHP 7.0 via pacote manual." ;;
-    *)      fail "Ubuntu $OS_VERSION não é suportado. Use Ubuntu 16.04 LTS (recomendado) ou 18.04 LTS." ;;
+    16.04*) ok "Ubuntu 16.04 (Xenial) — Native PHP 7.0. Perfect." ;;
+    18.04*) warn "Ubuntu 18.04 (Bionic) — PHP 7.0 no longer in PPA."
+            warn "Will attempt to install PHP 7.0 via manual package." ;;
+    *)      fail "Ubuntu $OS_VERSION is not supported. Use Ubuntu 16.04 LTS (recommended) or 18.04 LTS." ;;
 esac
 
 # Internet check
@@ -84,13 +84,13 @@ if ping -c 1 -W 3 8.8.8.8 > /dev/null 2>&1; then
 elif ping -c 1 -W 3 1.1.1.1 > /dev/null 2>&1; then
     ok "Internet OK"
 else
-    warn "Ping falhou — pode ser firewall. Tentando continuar..."
+    warn "Ping failed — could be firewall. Trying to continue..."
 fi
 
 # Disk space check
 FREE_MB=$(df /var --output=avail -BM 2>/dev/null | tail -1 | tr -d 'M ' 2>/dev/null) || FREE_MB="unknown"
 if [ "$FREE_MB" != "unknown" ] && [ "$FREE_MB" -lt 500 ] 2>/dev/null; then
-    fail "Espaço insuficiente: ${FREE_MB}MB livre (precisa 500MB+)"
+    fail "Insufficient disk space: ${FREE_MB}MB free (need 500MB+)"
 fi
 
 # Auto-generate passwords if not provided
@@ -100,20 +100,20 @@ gen_pass() { tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 16 || echo 
 PREV_CREDS="/root/ministra_credentials.txt"
 if [ -z "$ROOTPASS" ] && [ -f "$PREV_CREDS" ]; then
     ROOTPASS=$(grep -oP 'MySQL Root:.*/ \K\S+' "$PREV_CREDS" 2>/dev/null || true)
-    [ -n "$ROOTPASS" ] && warn "MySQL root password recuperada de instalação anterior"
+    [ -n "$ROOTPASS" ] && warn "MySQL root password recovered from previous install"
 fi
 if [ -z "$STALKERPASS" ] && [ -f "$PREV_CREDS" ]; then
     STALKERPASS=$(grep -oP 'MySQL Stalker:.*/ \K\S+' "$PREV_CREDS" 2>/dev/null || true)
-    [ -n "$STALKERPASS" ] && warn "MySQL stalker password recuperada de instalação anterior"
+    [ -n "$STALKERPASS" ] && warn "MySQL stalker password recovered from previous install"
 fi
 
 if [ -z "$ROOTPASS" ]; then
     ROOTPASS=$(gen_pass)
-    warn "MySQL root password auto-gerada"
+    warn "MySQL root password auto-generated"
 fi
 if [ -z "$STALKERPASS" ]; then
     STALKERPASS=$(gen_pass)
-    warn "MySQL stalker password auto-gerada"
+    warn "MySQL stalker password auto-generated"
 fi
 
 # Download sources (primary + fallbacks)
@@ -133,18 +133,18 @@ echo -e "${BOLD}################################################################
 echo ""
 echo "  OS:       Ubuntu $OS_VERSION ($OS_CODENAME)"
 echo "  Timezone: $TIMEZONE"
-echo "  Início:   $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Started:  $(date '+%Y-%m-%d %H:%M:%S')"
 echo ""
 
 # =========================================================================
 # Phase 1: System Setup
 # =========================================================================
 
-step "Corrigindo dpkg/apt (caso haja pacotes quebrados)..."
+step "Fixing dpkg/apt (in case of broken packages)..."
 dpkg --configure -a 2>/dev/null || true
 apt-get -f install -y 2>/dev/null || true
 
-step "Configurando locales e timezone..."
+step "Configuring locales and timezone..."
 apt-get update > /dev/null 2>&1 || true
 apt-get install -y locales tzdata > /dev/null 2>&1 || true
 locale-gen en_US.UTF-8 > /dev/null 2>&1
@@ -153,7 +153,7 @@ export LC_CTYPE=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 ok "Locales OK"
 
-step "Configurando timezone: $TIMEZONE"
+step "Setting timezone: $TIMEZONE"
 ln -fs "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 dpkg-reconfigure --frontend noninteractive tzdata > /dev/null 2>&1
 ok "Timezone OK"
@@ -162,18 +162,18 @@ ok "Timezone OK"
 # Phase 2: Base Packages
 # =========================================================================
 
-step "Instalando pacotes base..."
+step "Installing base packages..."
 export DEBIAN_FRONTEND="noninteractive"
 apt-get install -y software-properties-common dialog net-tools wget git curl \
-    nano sudo unzip python3 ca-certificates 2>&1 | tail -5 || fail "Falha ao instalar pacotes base"
+    nano sudo unzip python3 ca-certificates 2>&1 | tail -5 || fail "Failed to install base packages"
 update-ca-certificates 2>/dev/null || true
-ok "Pacotes base OK"
+ok "Base packages OK"
 
 # =========================================================================
 # Phase 3: PHP 7.0
 # =========================================================================
 
-step "Instalando PHP 7.0..."
+step "Installing PHP 7.0..."
 
 if [[ "$OS_VERSION" == 16.04* ]]; then
     # PHP 7.0 native on 16.04. Some extensions use generic php-* names.
@@ -188,7 +188,7 @@ if [[ "$OS_VERSION" == 16.04* ]]; then
 elif [[ "$OS_VERSION" == 18.04* ]]; then
     # PHP 7.0 not in ondrej PPA for Bionic anymore.
     # Strategy: add ondrej PPA (for dependencies) + Xenial source (for php7.0 packages)
-    warn "Configurando repositórios para PHP 7.0 no 18.04..."
+    warn "Configuring repositories for PHP 7.0 on 18.04..."
 
     # Add ondrej PPA key and Bionic repo (provides php-common, dependencies)
     add-apt-repository ppa:ondrej/php -y > /dev/null 2>&1 || true
@@ -207,7 +207,7 @@ PINEOF
     apt-get update > /dev/null 2>&1 || true
 
     # Install PHP 7.0 — show output so errors are visible
-    step "Instalando PHP 7.0 via Xenial source..."
+    step "Installing PHP 7.0 via Xenial source..."
     set +e
     apt-get install -y \
         php7.0 php7.0-dev php7.0-mcrypt php7.0-intl \
@@ -219,7 +219,7 @@ PINEOF
     set -e
 
     if [ $PHP70_OK -ne 0 ] || ! command -v php7.0 &> /dev/null; then
-        warn "Xenial source falhou. Tentando instalar via .deb direto..."
+        warn "Xenial source failed. Trying direct .deb install..."
 
         # Fallback: download php7.0 debs from Launchpad archive
         cd /tmp
@@ -248,7 +248,7 @@ PINEOF
     set -e
 
     if ! command -v php7.0 &> /dev/null; then
-        fail "PHP 7.0 não instalou no Ubuntu 18.04. Use Ubuntu 16.04 LTS."
+        fail "PHP 7.0 failed to install on Ubuntu 18.04. Use Ubuntu 16.04 LTS."
     fi
 else
     # Try adding ondrej PPA and hope for the best
@@ -264,57 +264,57 @@ fi
 
 update-alternatives --set php /usr/bin/php7.0 2>/dev/null || true
 PHP_VER=$(php -v 2>/dev/null | head -1 | awk '{print $2}')
-ok "PHP $PHP_VER instalado"
+ok "PHP $PHP_VER installed"
 
 # Verify PHP 7.0.x
 if [[ ! "$PHP_VER" == 7.0.* ]]; then
-    fail "PHP $PHP_VER instalado, mas precisa de PHP 7.0.x (ionCube core encoded para 5.6)"
+    fail "PHP $PHP_VER installed, but need PHP 7.0.x (ionCube core encoded for 5.6)"
 fi
 
 # =========================================================================
 # Phase 4: Web Servers
 # =========================================================================
 
-step "Instalando Nginx + Apache2..."
+step "Installing Nginx + Apache2..."
 # Fix broken nginx from previous installs
 if dpkg -l nginx-core 2>/dev/null | grep -qE '^(iF|iU|iHR)'; then
-    warn "nginx-core com dpkg quebrado. Corrigindo..."
+    warn "nginx-core has broken dpkg state. Fixing..."
     dpkg --purge --force-remove-reinstreq nginx-core nginx 2>/dev/null || true
     apt-get -f install -y 2>/dev/null || true
 fi
 apt-get install -y nginx apache2 2>&1 | tail -5 || {
-    warn "Falha no apt-get install nginx apache2. Tentando separado..."
+    warn "Failed apt-get install nginx apache2. Trying separately..."
     dpkg --purge --force-remove-reinstreq nginx nginx-core nginx-common 2>/dev/null || true
     apt-get -f install -y 2>/dev/null || true
-    apt-get install -y nginx 2>&1 | tail -5 || warn "nginx falhou"
-    apt-get install -y apache2 2>&1 | tail -5 || warn "apache2 falhou"
+    apt-get install -y nginx 2>&1 | tail -5 || warn "nginx failed"
+    apt-get install -y apache2 2>&1 | tail -5 || warn "apache2 failed"
 }
 service nginx stop 2>/dev/null || true
 service apache2 stop 2>/dev/null || true
 
 if ! command -v nginx &> /dev/null; then
-    fail "Nginx não instalou. Verifique: apt-get install -y nginx"
+    fail "Nginx not installed. Check: apt-get install -y nginx"
 fi
 if ! command -v apache2ctl &> /dev/null; then
-    fail "Apache2 não instalou. Verifique: apt-get install -y apache2"
+    fail "Apache2 not installed. Check: apt-get install -y apache2"
 fi
-ok "Nginx + Apache2 instalados"
+ok "Nginx + Apache2 installed"
 
 # =========================================================================
 # Phase 5: Phing
 # =========================================================================
 
-step "Instalando Phing 2.15.0..."
+step "Installing Phing 2.15.0..."
 pear channel-discover pear.phing.info 2>/dev/null || true
 pear install -f phing/phing-2.15.0 2>&1 || true
 
 if ! command -v phing &> /dev/null; then
-    warn "Phing não encontrado, tentando novamente..."
+    warn "Phing not found, trying again..."
     pear install -f phing/phing-2.15.0 2>&1 || true
 fi
 
 if ! command -v phing &> /dev/null; then
-    fail "Phing não instalou. Verifique php-pear."
+    fail "Phing not installed. Check php-pear."
 fi
 ok "Phing $(phing -version 2>/dev/null | awk '{print $2}')"
 
@@ -322,8 +322,8 @@ ok "Phing $(phing -version 2>/dev/null | awk '{print $2}')"
 # Phase 6: Node.js
 # =========================================================================
 
-step "Instalando Node.js + npm..."
-apt-get install -y nodejs npm 2>&1 | tail -5 || warn "npm install warning (pode ser OK)"
+step "Installing Node.js + npm..."
+apt-get install -y nodejs npm 2>&1 | tail -5 || warn "npm install warning (may be OK)"
 npm config set strict-ssl false 2>/dev/null || true
 npm install -g npm@2.15.11 > /dev/null 2>&1 || true
 if [ ! -e /usr/bin/node ] && [ -e /usr/bin/nodejs ]; then
@@ -335,9 +335,9 @@ ok "Node $(node --version 2>/dev/null)"
 # Phase 7: MySQL
 # =========================================================================
 
-step "Instalando MySQL Server..."
+step "Installing MySQL Server..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get install -y mysql-server 2>&1 | tail -5 || fail "MySQL não instalou"
+apt-get install -y mysql-server 2>&1 | tail -5 || fail "MySQL not installed"
 
 # Start MySQL (handle both systemd and non-systemd environments)
 if command -v systemctl &> /dev/null && systemctl is-system-running &> /dev/null; then
@@ -349,11 +349,11 @@ else
 fi
 
 if ! mysqladmin ping > /dev/null 2>&1 && ! mysqladmin -uroot ping > /dev/null 2>&1; then
-    fail "MySQL não iniciou. Verifique os logs."
+    fail "MySQL did not start. Check the logs."
 fi
-ok "MySQL instalado e rodando"
+ok "MySQL installed and running"
 
-step "Configurando MySQL..."
+step "Configuring MySQL..."
 
 # Helper: run mysql as root, NEVER interactive (< /dev/null prevents "Enter password:" hang)
 mysql_root() {
@@ -373,15 +373,15 @@ if mysql_root -e "SELECT 1;" > /dev/null 2>&1; then
     step "MySQL root via auth_socket OK"
     mysql_root -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${ROOTPASS}'; FLUSH PRIVILEGES;" 2>/dev/null && MYSQL_OK=1
 elif mysql_root_pass -e "SELECT 1;" > /dev/null 2>&1; then
-    step "MySQL root password já configurada corretamente"
+    step "MySQL root password already configured correctly"
     MYSQL_OK=1
 elif mysql --batch -uroot -p'' -e "SELECT 1;" < /dev/null > /dev/null 2>&1; then
-    step "MySQL root com senha vazia — configurando..."
+    step "MySQL root with empty password — configuring..."
     mysql --batch -uroot -p'' -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${ROOTPASS}'; FLUSH PRIVILEGES;" < /dev/null 2>/dev/null && MYSQL_OK=1
 fi
 
 if [ "$MYSQL_OK" -eq 0 ]; then
-    warn "MySQL root com senha desconhecida — reset via skip-grant-tables..."
+    warn "MySQL root with unknown password — resetting via skip-grant-tables..."
     # Stop MySQL
     if command -v systemctl &> /dev/null && systemctl is-system-running &> /dev/null; then
         systemctl stop mysql 2>/dev/null || true
@@ -398,9 +398,9 @@ if [ "$MYSQL_OK" -eq 0 ]; then
 
     if mysql --batch -uroot -e "FLUSH PRIVILEGES; ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${ROOTPASS}'; FLUSH PRIVILEGES;" < /dev/null 2>/dev/null; then
         MYSQL_OK=1
-        ok "MySQL root password resetada com sucesso"
+        ok "MySQL root password reset successfully"
     else
-        warn "skip-grant-tables falhou — tentando UPDATE direto..."
+        warn "skip-grant-tables failed — trying direct UPDATE..."
         mysql --batch -uroot -e "FLUSH PRIVILEGES; UPDATE mysql.user SET authentication_string=PASSWORD('${ROOTPASS}'), plugin='mysql_native_password' WHERE User='root' AND Host='localhost'; FLUSH PRIVILEGES;" < /dev/null 2>/dev/null && MYSQL_OK=1
     fi
 
@@ -417,14 +417,14 @@ if [ "$MYSQL_OK" -eq 0 ]; then
 fi
 
 if [ "$MYSQL_OK" -eq 0 ]; then
-    fail "Não foi possível configurar MySQL root. Rode manualmente:\n  mysqld_safe --skip-grant-tables &\n  mysql -uroot -e \"ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'SUA_SENHA'; FLUSH PRIVILEGES;\""
+    fail "Could not configure MySQL root. Run manually:\n  mysqld_safe --skip-grant-tables &\n  mysql -uroot -e \"ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'YOUR_PASSWORD'; FLUSH PRIVILEGES;\""
 fi
 
 # Verify root access works with the password
 if ! mysql_root_pass -e "SELECT 1;" > /dev/null 2>&1; then
-    fail "MySQL root password não funciona após configuração. Verifique manualmente."
+    fail "MySQL root password not working after configuration. Check manually."
 fi
-ok "MySQL root configurado"
+ok "MySQL root configured"
 
 # Create database and stalker user (all with < /dev/null to prevent prompts)
 mysql_root_pass -e "CREATE DATABASE IF NOT EXISTS stalker_db;" 2>/dev/null
@@ -437,7 +437,7 @@ mysql_root_pass -e "FLUSH PRIVILEGES;" 2>/dev/null
 if mysql --batch -ustalker -p"${STALKERPASS}" -e "SELECT 1;" < /dev/null > /dev/null 2>&1; then
     ok "MySQL stalker user OK"
 else
-    warn "MySQL stalker user auth failed — verificar manualmente"
+    warn "MySQL stalker user auth failed — check manually"
 fi
 
 grep -q 'sql_mode=""' /etc/mysql/mysql.conf.d/mysqld.cnf 2>/dev/null || \
@@ -459,16 +459,16 @@ fi
 # Verify sql_mode is applied
 SQL_MODE=$(mysql_root_pass -Nse "SELECT @@sql_mode;" 2>/dev/null)
 if [ -z "$SQL_MODE" ]; then
-    ok "MySQL configurado (sql_mode vazio — OK)"
+    ok "MySQL configured (sql_mode empty — OK)"
 else
-    warn "MySQL sql_mode='$SQL_MODE' — pode causar problemas no Phing"
+    warn "MySQL sql_mode='$SQL_MODE' — may cause issues with Phing"
 fi
 
 # =========================================================================
 # Phase 8: PHP Config
 # =========================================================================
 
-step "Configurando PHP..."
+step "Configuring PHP..."
 sed -i 's/short_open_tag = Off/short_open_tag = On/g' /etc/php/7.0/apache2/php.ini
 grep -q 'extension=geoip.so' /etc/php/7.0/apache2/php.ini 2>/dev/null || \
     echo 'extension=geoip.so' >> /etc/php/7.0/apache2/php.ini
@@ -476,67 +476,67 @@ a2dismod mpm_event > /dev/null 2>&1 || true
 a2enmod php7.0 > /dev/null 2>&1 || true
 phpenmod mcrypt > /dev/null 2>&1 || true
 a2enmod rewrite > /dev/null 2>&1 || true
-ok "PHP configurado"
+ok "PHP configured"
 
 # =========================================================================
 # Phase 9: Download Ministra
 # =========================================================================
 
-step "Baixando Ministra 5.6.10 (~78MB)..."
+step "Downloading Ministra 5.6.10 (~78MB)..."
 cd /var/www/html/
 
 if [ -d "stalker_portal" ]; then
-    warn "stalker_portal/ já existe, usando existente"
+    warn "stalker_portal/ already exists, using existing"
 elif [ -f "$MINISTRA_ZIP" ]; then
-    ok "Zip já existe"
+    ok "Zip already exists"
 else
     DOWNLOADED=0
     for url in "${MINISTRA_URLS[@]}"; do
-        step "Tentando: $url"
+        step "Trying: $url"
         if wget --timeout=60 --tries=3 --no-check-certificate -q "$url" -O "$MINISTRA_ZIP" 2>/dev/null; then
             if [ -s "$MINISTRA_ZIP" ]; then
                 DOWNLOADED=1
-                ok "Download completo"
+                ok "Download complete"
                 break
             fi
         fi
-        warn "Falhou, tentando próximo..."
+        warn "Failed, trying next..."
         rm -f "$MINISTRA_ZIP"
     done
     if [ "$DOWNLOADED" -eq 0 ]; then
-        fail "Download falhou em todas as URLs. Baixe manualmente o ministra-5.6.10.zip para /var/www/html/ e rode o script novamente."
+        fail "Download failed on all URLs. Manually download ministra-5.6.10.zip to /var/www/html/ and run the script again."
     fi
 fi
 
 if [ -f "$MINISTRA_ZIP" ] && [ ! -d "stalker_portal" ]; then
     # Verify zip integrity before extracting
     if ! unzip -t "$MINISTRA_ZIP" > /dev/null 2>&1; then
-        warn "Zip corrompido. Re-baixando..."
+        warn "Zip corrupted. Re-downloading..."
         rm -f "$MINISTRA_ZIP"
         DOWNLOADED=0
         for url in "${MINISTRA_URLS[@]}"; do
-            step "Tentando: $url"
+            step "Trying: $url"
             if wget --timeout=60 --tries=3 --no-check-certificate -q "$url" -O "$MINISTRA_ZIP" 2>/dev/null; then
                 if [ -s "$MINISTRA_ZIP" ] && unzip -t "$MINISTRA_ZIP" > /dev/null 2>&1; then
                     DOWNLOADED=1
-                    ok "Download completo"
+                    ok "Download complete"
                     break
                 fi
             fi
-            warn "Falhou, tentando próximo..."
+            warn "Failed, trying next..."
             rm -f "$MINISTRA_ZIP"
         done
-        [ "$DOWNLOADED" -eq 0 ] && fail "Download falhou. Baixe manualmente ministra-5.6.10.zip para /var/www/html/"
+        [ "$DOWNLOADED" -eq 0 ] && fail "Download failed. Manually download ministra-5.6.10.zip to /var/www/html/"
     fi
-    step "Extraindo..."
+    step "Extracting..."
     if ! unzip -o "$MINISTRA_ZIP" 2>&1 | tail -3; then
-        fail "Falha ao extrair $MINISTRA_ZIP"
+        fail "Failed to extract $MINISTRA_ZIP"
     fi
     rm -f "$MINISTRA_ZIP"
-    ok "Extraído"
+    ok "Extracted"
 fi
 
-[ ! -d "stalker_portal" ] && fail "stalker_portal/ não encontrado. Zip ausente ou corrompido."
+[ ! -d "stalker_portal" ] && fail "stalker_portal/ not found. Zip missing or corrupted."
 
 # index.php redirect
 rm -f /var/www/html/index.html /var/www/html/index.nginx-debian.html
@@ -545,13 +545,13 @@ cat > /var/www/html/index.php << 'PHPEOF'
 header("Location:stalker_portal/c/");
 ?>
 PHPEOF
-ok "index.php criado"
+ok "index.php created"
 
 # =========================================================================
 # Phase 10: Apache2 Config (embedded)
 # =========================================================================
 
-step "Configurando Apache2 (porta 88)..."
+step "Configuring Apache2 (port 88)..."
 rm -f /etc/apache2/sites-enabled/*
 
 cat > /etc/apache2/sites-enabled/000-default.conf << 'EOF'
@@ -582,13 +582,13 @@ Listen 88
 </IfModule>
 EOF
 
-ok "Apache2 configurado"
+ok "Apache2 configured"
 
 # =========================================================================
 # Phase 11: Nginx Config (embedded)
 # =========================================================================
 
-step "Configurando Nginx (porta 80 → proxy 88)..."
+step "Configuring Nginx (port 80 → proxy 88)..."
 
 cat > /etc/nginx/sites-available/default << 'EOF'
 server {
@@ -611,22 +611,22 @@ server {
 }
 EOF
 
-ok "Nginx configurado"
+ok "Nginx configured"
 
 # =========================================================================
 # Phase 12: Start Web Servers
 # =========================================================================
 
-step "Iniciando Apache2 & Nginx..."
+step "Starting Apache2 & Nginx..."
 service apache2 restart 2>/dev/null || true
 service nginx restart 2>/dev/null || true
-ok "Web servers rodando"
+ok "Web servers running"
 
 # =========================================================================
 # Phase 13: Pre-build Config
 # =========================================================================
 
-step "Preparando build..."
+step "Preparing build..."
 
 # Smart Launcher
 mkdir -p /var/www/.npm
@@ -638,7 +638,7 @@ chmod 755 /var/www/.npm
 cd /var/www/html/stalker_portal/deploy
 if [ -f composer/composer.phar ] && [ ! -f composer/composer.deploy.phar ]; then
     cp composer/composer.phar composer/composer.deploy.phar
-    ok "composer.deploy.phar criado a partir do bundled composer.phar"
+    ok "composer.deploy.phar created from bundled composer.phar"
 fi
 
 # Disable composer SSL (Ubuntu 16.04 CA certs are too old for packagist.org)
@@ -671,17 +671,17 @@ awk -v pass="$STALKERPASS" '/^mysql_pass = 1$/ && !done {sub(/mysql_pass = 1/, "
 sed -i "s|mysql -u root -p mysql|mysql -u root -p${ROOTPASS} mysql|g" \
     /var/www/html/stalker_portal/deploy/build.xml
 
-ok "Build preparado"
+ok "Build prepared"
 
 # =========================================================================
 # Phase 14: Phing Build
 # =========================================================================
 
-step "Iniciando memcached (necessário para Phing)..."
+step "Starting memcached (required for Phing)..."
 service memcached start 2>/dev/null || true
-ok "Memcached iniciado"
+ok "Memcached started"
 
-step "Executando Phing build (pode demorar alguns minutos)..."
+step "Running Phing build (may take a few minutes)..."
 git config --global http.sslVerify "false"
 cd /var/www/html/stalker_portal/deploy
 phing 2>&1 | tee /tmp/phing_output.log | tail -20
@@ -693,17 +693,17 @@ sed -i "s|mysql -u root -p${ROOTPASS} mysql|mysql -u root -p mysql|g" \
     /var/www/html/stalker_portal/deploy/build.xml
 
 if [ "$PHING_EXIT" -ne 0 ]; then
-    warn "Phing build retornou exit code $PHING_EXIT"
-    warn "Log completo em /tmp/phing_output.log"
+    warn "Phing build returned exit code $PHING_EXIT"
+    warn "Full log at /tmp/phing_output.log"
     if grep -q "BUILD FAILED" /tmp/phing_output.log 2>/dev/null; then
         grep -A2 "BUILD FAILED" /tmp/phing_output.log
     fi
 fi
-ok "Phing build concluído"
+ok "Phing build completed"
 
 # Ensure ionCube loader is configured (Phing does this, but as fallback)
 if ! php -m 2>/dev/null | grep -qi ioncube; then
-    step "Configurando ionCube loader manualmente..."
+    step "Configuring ionCube loader manually..."
     ARCH=$(uname -m)
     if [ "$ARCH" = "x86_64" ]; then
         IONCUBE_DIR="/var/www/html/stalker_portal/deploy/src/ioncube/64"
@@ -718,49 +718,49 @@ if ! php -m 2>/dev/null | grep -qi ioncube; then
         # Copy core files
         cp -r /var/www/html/stalker_portal/deploy/src/core/56/* /var/www/html/stalker_portal/ 2>/dev/null || true
         service apache2 restart 2>/dev/null || true
-        ok "ionCube loader configurado"
+        ok "ionCube loader configured"
     else
-        warn "ionCube loader não encontrado em $LOADER"
+        warn "ionCube loader not found at $LOADER"
     fi
 fi
 
 # Run migrations if Phing failed (DB tables missing)
 TABLE_COUNT=$(mysql --batch -uroot -p"${ROOTPASS}" -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='stalker_db';" < /dev/null 2>/dev/null || echo "0")
 if [ "$TABLE_COUNT" -lt 100 ]; then
-    step "Rodando migrations manualmente (Phing pode não ter completado)..."
+    step "Running migrations manually (Phing may not have completed)..."
     cd /var/www/html/stalker_portal
     php admin/bin/console mtv:migrations:upgrade --no-interaction 2>&1 | tail -3
     php admin/bin/console mtv:migrations:deploy --no-interaction 2>&1 | tail -3
-    ok "Migrations concluídas"
+    ok "Migrations completed"
 fi
 
 # Fix: OAuth/API v3 needs Psr\Container and Symfony from admin/vendor
 # The ionCube core loads before the Ministra autoloader, so we prepend it
-step "Configurando autoloader para API OAuth..."
+step "Configuring autoloader for OAuth API..."
 php -r '
 $code = chr(60) . "?php\n";
 $code .= "require_once " . chr(39) . "/var/www/html/stalker_portal/admin/vendor/autoload.php" . chr(39) . ";\n";
 file_put_contents("/var/www/html/stalker_portal/vendor/psr_prepend.php", $code);
 '
 echo "auto_prepend_file = /var/www/html/stalker_portal/vendor/psr_prepend.php" > /etc/php/7.0/apache2/conf.d/99-ministra-prepend.ini
-ok "Autoloader OAuth configurado"
+ok "OAuth autoloader configured"
 
 # =========================================================================
 # Phase 15: Permissions
 # =========================================================================
 
-step "Ajustando permissões..."
+step "Setting permissions..."
 chown -R www-data:www-data /var/www/html/stalker_portal/
 find /var/www/html/stalker_portal/ -type d -exec chmod 755 {} \;
 find /var/www/html/stalker_portal/ -type f -exec chmod 644 {} \;
 chmod +x /var/www/html/stalker_portal/storage/tvarchive.sh 2>/dev/null || true
-ok "Permissões OK"
+ok "Permissions OK"
 
 # =========================================================================
 # Phase 16: Final Restart & Health Check
 # =========================================================================
 
-step "Restart final..."
+step "Final restart..."
 if command -v systemctl &> /dev/null && systemctl is-system-running &> /dev/null; then
     systemctl restart mysql apache2 nginx memcached 2>/dev/null || true
 else
@@ -768,7 +768,7 @@ else
     service nginx restart 2>/dev/null || true
     service memcached restart 2>/dev/null || true
 fi
-ok "Serviços reiniciados"
+ok "Services restarted"
 
 step "Health check..."
 HEALTH_OK=true
@@ -802,7 +802,7 @@ PHP_VER=$(php -v 2>/dev/null | head -1 | awk '{print $2}')
 if [[ "$PHP_VER" == 7.0.* ]]; then
     ok "PHP:       $PHP_VER"
 else
-    warn "PHP:       $PHP_VER (esperado 7.0.x)"
+    warn "PHP:       $PHP_VER (expected 7.0.x)"
     HEALTH_OK=false
 fi
 
@@ -810,7 +810,7 @@ fi
 if php -m 2>/dev/null | grep -qi ioncube; then
     ok "ionCube:   LOADED"
 else
-    warn "ionCube:   NOT LOADED (Phing deveria ter configurado)"
+    warn "ionCube:   NOT LOADED (Phing should have configured it)"
     HEALTH_OK=false
 fi
 
@@ -827,9 +827,9 @@ SECONDS_REM=$(( ELAPSED % 60 ))
 
 cat > "$CREDS_FILE" << CREDSEOF
 #########################################################################
-# Ministra TV Platform 5.6.10 — Credenciais
-# Instalado em: $(date '+%Y-%m-%d %H:%M:%S')
-# Instalador:   Ministra Automated Installer
+# Ministra TV Platform 5.6.10 — Credentials
+# Installed on: $(date '+%Y-%m-%d %H:%M:%S')
+# Installer:    Ministra Automated Installer
 #########################################################################
 
 Admin Panel:  http://${SERVER_IP}/stalker_portal/server/adm/
@@ -840,7 +840,7 @@ Admin Login:  admin / 1
 MySQL Root:     root / ${ROOTPASS}
 MySQL Stalker:  stalker / ${STALKERPASS}
 
-Portas:
+Ports:
   Nginx:     80  (proxy frontend)
   Apache2:   88  (backend PHP)
   MySQL:     3306
@@ -863,9 +863,9 @@ echo ""
 echo -e "${BOLD}#########################################################################${NC}"
 echo ""
 if [ "$HEALTH_OK" = true ]; then
-    echo -e "${GREEN}${BOLD}  Ministra TV Platform 5.6.10 instalado com sucesso!${NC}"
+    echo -e "${GREEN}${BOLD}  Ministra TV Platform 5.6.10 installed successfully!${NC}"
 else
-    echo -e "${YELLOW}${BOLD}  Instalação concluída com avisos (verifique acima)${NC}"
+    echo -e "${YELLOW}${BOLD}  Installation completed with warnings (check above)${NC}"
 fi
 echo ""
 echo "  Admin Panel:  http://${SERVER_IP}/stalker_portal/server/adm/"
@@ -877,11 +877,11 @@ echo ""
 echo -e "  MySQL root:     root / ${BOLD}${ROOTPASS}${NC}"
 echo -e "  MySQL stalker:  stalker / ${BOLD}${STALKERPASS}${NC}"
 echo ""
-echo "  Tempo: ${MINUTES}m ${SECONDS_REM}s"
+echo "  Time: ${MINUTES}m ${SECONDS_REM}s"
 echo ""
-echo -e "  Credenciais em: ${BOLD}${CREDS_FILE}${NC}"
+echo -e "  Credentials at: ${BOLD}${CREDS_FILE}${NC}"
 echo ""
-echo -e "${YELLOW}  TROQUE A SENHA ADMIN (admin/1) IMEDIATAMENTE!${NC}"
+echo -e "${YELLOW}  CHANGE THE ADMIN PASSWORD (admin/1) IMMEDIATELY!${NC}"
 echo ""
 echo -e "${BOLD}#########################################################################${NC}"
 echo "  Installed by Ministra Automated Installer"
